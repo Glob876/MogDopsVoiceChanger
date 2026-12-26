@@ -26,6 +26,7 @@ jobs:
             libwayland-dev \
             libgl1-mesa-dev \
             libdbus-1-dev \
+            ffmpeg \
             file
 
       - uses: dtolnay/rust-toolchain@stable
