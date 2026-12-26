@@ -1,6 +1,6 @@
 [package]
 name = "mogdops-voice-changer"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 description = "MogDop's Voice Changer — real-time voice modifier and audio file filter (Rust + egui)"
 
@@ -16,6 +16,9 @@ tray-icon = { version = "0.24", default-features = false }
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 tray-icon = { version = "0.24", default-features = false, features = ["gtk"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rfd = { version = "0.15", default-features = false }
 
 [profile.dev]
 opt-level = 1

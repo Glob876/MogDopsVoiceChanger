@@ -87,7 +87,22 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output 
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(target_os = "macos")]
+pub fn pick_input_audio_file() -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Select audio file")
+        .add_filter(
+            "Audio & Video",
+            &[
+                "wav", "mp3", "ogg", "flac", "m4a", "opus", "aac", "wma", "webm", "mp4", "mkv",
+                "mov",
+            ],
+        )
+        .add_filter("All files", &["*"])
+        .pick_file()
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 pub fn pick_input_audio_file() -> Option<PathBuf> {
     None
 }
@@ -148,7 +163,26 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+#[cfg(target_os = "macos")]
+pub fn pick_output_audio_file(default_path: &Path) -> Option<PathBuf> {
+    let mut dialog = rfd::FileDialog::new()
+        .set_title("Save processed audio file")
+        .add_filter("Audio", &["wav", "mp3", "ogg", "flac", "m4a", "opus"])
+        .add_filter("All files", &["*"]);
+
+    if let Some(file_name) = default_path.file_name().and_then(|name| name.to_str()) {
+        dialog = dialog.set_file_name(file_name);
+    }
+    if let Some(parent) = default_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        dialog = dialog.set_directory(parent);
+    }
+
+    dialog.save_file()
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 pub fn pick_output_audio_file(_default_path: &Path) -> Option<PathBuf> {
     None
 }
@@ -405,7 +439,15 @@ pub fn open_containing_folder(path: &Path) -> Result<(), String> {
             .map_err(|err| format!("Failed to open folder: {err}"))?;
         return Ok(());
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(dir)
+            .spawn()
+            .map_err(|err| format!("Failed to open folder: {err}"))?;
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
         Command::new("xdg-open")
             .arg(dir)
