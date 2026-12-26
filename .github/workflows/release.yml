@@ -136,7 +136,6 @@ jobs:
   build-macos:
     runs-on: macos-26
     timeout-minutes: 60
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -163,10 +162,9 @@ jobs:
 
   build-macos-fallback:
     needs: build-macos
-    if: always() && needs.build-macos.outcome != 'success'
+    if: always() && needs.build-macos.result != 'success'
     runs-on: macos-15
     timeout-minutes: 60
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -193,10 +191,9 @@ jobs:
 
   build-macos-intel-cross:
     needs: [build-macos, build-macos-fallback]
-    if: always() && needs.build-macos.outcome != 'success' && needs.build-macos-fallback.outcome != 'success'
+    if: always() && needs.build-macos.result != 'success' && needs.build-macos-fallback.result != 'success'
     runs-on: macos-26-intel
     timeout-minutes: 60
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -230,14 +227,14 @@ jobs:
     steps:
       - name: Require a successful macOS arm64 build
         run: |
-          if [ "${{ needs.build-macos.outcome }}" = "success" ] || \
-             [ "${{ needs.build-macos-fallback.outcome }}" = "success" ] || \
-             [ "${{ needs.build-macos-intel-cross.outcome }}" = "success" ]; then
+          if [ "${{ needs.build-macos.result }}" = "success" ] || \
+             [ "${{ needs.build-macos-fallback.result }}" = "success" ] || \
+             [ "${{ needs.build-macos-intel-cross.result }}" = "success" ]; then
             echo "macOS arm64 tar.gz was produced"
             exit 0
           fi
           echo "All macOS build jobs failed to produce mogdops-voice-changer-macos-arm64.tar.gz"
-          echo "primary=${{ needs.build-macos.outcome }} fallback=${{ needs.build-macos-fallback.outcome }} intel-cross=${{ needs.build-macos-intel-cross.outcome }}"
+          echo "primary=${{ needs.build-macos.result }} fallback=${{ needs.build-macos-fallback.result }} intel-cross=${{ needs.build-macos-intel-cross.result }}"
           exit 1
 
   release:
