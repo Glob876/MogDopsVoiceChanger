@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MogDop's Voice Changer
+Comment=Real-time voice modifier and audio file filter
+Exec=mogdops-voice-changer
+Icon=mogdops-voice-changer
+Categories=AudioVideo;Audio;
+Terminal=false

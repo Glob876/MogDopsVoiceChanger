@@ -1,0 +1,177 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libpulse-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libgl1-mesa-dev \
+            libdbus-1-dev \
+            file
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --release --locked || cargo build --release
+
+      - name: Run unit tests
+        run: cargo test --lib
+
+      - name: Package Linux tar.gz
+        run: |
+          mkdir -p dist/mogdops-voice-changer-linux-x86_64
+          cp target/release/mogdops-voice-changer dist/mogdops-voice-changer-linux-x86_64/
+          cp assets/icon.png dist/mogdops-voice-changer-linux-x86_64/
+          cp README.md LICENSE dist/mogdops-voice-changer-linux-x86_64/
+          tar -C dist -czf dist/mogdops-voice-changer-linux-x86_64.tar.gz mogdops-voice-changer-linux-x86_64
+
+      - name: Build AppImage
+        run: |
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
+          cp target/release/mogdops-voice-changer AppDir/usr/bin/
+          cp assets/icon.png AppDir/usr/share/icons/hicolor/256x256/apps/mogdops-voice-changer.png
+          cp assets/icon.png AppDir/mogdops-voice-changer.png
+          cp packaging/linux/mogdops-voice-changer.desktop AppDir/
+          cp packaging/linux/mogdops-voice-changer.desktop AppDir/usr/share/applications/
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/mogdops-voice-changer" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+
+          curl -fsSL -o appimagetool.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool.AppImage
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "main" ]; then VERSION="1.0.0"; fi
+          ARCH=x86_64 ./appimagetool.AppImage --appimage-extract-and-run AppDir "dist/MogDopsVoiceChanger-${VERSION}-x86_64.AppImage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: |
+            dist/mogdops-voice-changer-linux-x86_64.tar.gz
+            dist/*.AppImage
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Download ffmpeg (essentials build)
+        shell: pwsh
+        run: |
+          $zipPath = "$env:RUNNER_TEMP\ffmpeg.zip"
+          $extractDir = "$env:RUNNER_TEMP\ffmpeg_ext"
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $zipPath
+          Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+          $ffmpegExe = Get-ChildItem -Path $extractDir -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
+          $ffplayExe = Get-ChildItem -Path $extractDir -Recurse -Filter "ffplay.exe" | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path "packaging\windows\stage" | Out-Null
+          Copy-Item "target\release\mogdops-voice-changer.exe" "packaging\windows\stage\"
+          Copy-Item "assets\icon.ico" "packaging\windows\stage\"
+          Copy-Item "README.md" "packaging\windows\stage\"
+          Copy-Item "LICENSE" "packaging\windows\stage\"
+          Copy-Item $ffmpegExe.FullName "packaging\windows\stage\ffmpeg.exe"
+          if ($ffplayExe) {
+            Copy-Item $ffplayExe.FullName "packaging\windows\stage\ffplay.exe"
+          }
+
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          Compress-Archive -Path "packaging\windows\stage\*" -DestinationPath "dist\mogdops-voice-changer-windows-x86_64.zip" -Force
+
+      - name: Build Windows installer with Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y
+          }
+          & $iscc /O"dist" "packaging\windows\installer.iss"
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: |
+            dist/mogdops-voice-changer-windows-x86_64.zip
+            dist/*-Setup.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Package macOS tar.gz
+        run: |
+          mkdir -p dist/mogdops-voice-changer-macos-arm64
+          cp target/release/mogdops-voice-changer dist/mogdops-voice-changer-macos-arm64/
+          cp assets/icon.png dist/mogdops-voice-changer-macos-arm64/
+          cp README.md LICENSE dist/mogdops-voice-changer-macos-arm64/
+          tar -C dist -czf dist/mogdops-voice-changer-macos-arm64.tar.gz mogdops-voice-changer-macos-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-artifacts
+          path: dist/mogdops-voice-changer-macos-arm64.tar.gz
+
+  release:
+    needs: [build-linux, build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "MogDop's Voice Changer ${{ github.ref_name }}"
+          generate_release_notes: true
+          body: |
+            Первый релиз **MogDop's Voice Changer 1.0.0**.
+
+            ### Файлы релиза
+            - `MogDopsVoiceChanger-1.0.0-x86_64.AppImage` — готовый AppImage для Linux (x86_64)
+            - `mogdops-voice-changer-linux-x86_64.tar.gz` — бинарник для Linux (x86_64)
+            - `MogDopsVoiceChanger-1.0.0-Setup.exe` — установщик для Windows (x64) со встроенными `ffmpeg.exe` и `ffplay.exe`
+            - `mogdops-voice-changer-windows-x86_64.zip` — портативный архив для Windows (x64) с `ffmpeg.exe`
+            - `mogdops-voice-changer-macos-arm64.tar.gz` — бинарник для macOS (Apple Silicon)
+
+            > Живой виртуальный микрофон работает на **Linux (PipeWire / PulseAudio)**. На Windows и macOS доступны интерфейс, пресеты, трей и обработка аудиофайлов через встроенный/системный `ffmpeg`.
+          files: artifacts/*
