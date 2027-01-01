@@ -89,6 +89,7 @@ download_ffmpeg_tool() {
   cp "${found_bin}" "${MACOS_DIR}/${tool}"
   chmod +x "${MACOS_DIR}/${tool}"
   file "${MACOS_DIR}/${tool}"
+  rm -rf "${zip_path}" "${extract_dir}"
 }
 
 download_ffmpeg_tool "ffmpeg"
@@ -149,9 +150,15 @@ mkdir -p "${DMG_STAGE}"
 cp -R "${APP_DIR}" "${DMG_STAGE}/"
 ln -s /Applications "${DMG_STAGE}/Applications"
 
+STAGE_SIZE_MB="$(du -sm "${DMG_STAGE}" | awk '{print $1}')"
+DMG_SIZE_MB="$((STAGE_SIZE_MB + 128))"
+echo "==> Stage size: ${STAGE_SIZE_MB} MB, allocating DMG volume size: ${DMG_SIZE_MB} MB"
+
 hdiutil create \
   -volname "${APP_NAME}" \
   -srcfolder "${DMG_STAGE}" \
+  -fs HFS+ \
+  -size "${DMG_SIZE_MB}m" \
   -ov \
   -format UDZO \
   "${OUTPUT_DIR}/${DMG_NAME}"
