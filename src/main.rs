@@ -14,6 +14,13 @@ fn main() -> eframe::Result<()> {
 
     let options = eframe::NativeOptions {
         viewport,
+        // На Wayland (в частности, в Hyprland) при включённом vsync вызов
+        // eglSwapBuffers блокирует основной поток в ожидании frame callback.
+        // На неактивном рабочем столе композитор перестаёт присылать эти
+        // коллбэки, из-за чего приложение не отвечает на ping и помечается
+        // как зависшее. Частота перерисовки уже ограничена через
+        // request_repaint_after в VoiceChangerApp::update.
+        vsync: false,
         ..Default::default()
     };
 
