@@ -30,9 +30,15 @@ cargo build --release --jobs 2
 - `ffmpeg` и `zenity` (для обработки файлов и системных диалогов)
 
 ### macOS
-- Xcode Command Line Tools
-- `ffmpeg` (например, `brew install ffmpeg`) для обработки файлов
-- готовый архив: `mogdops-voice-changer-macos-arm64.tar.gz`
+- Готовые установщики `.dmg` со встроенными `ffmpeg` и `ffplay`:
+  - **Apple Silicon (M1+)**: `MogDopsVoiceChanger-<версия>-macos-arm64.dmg`
+  - **Intel**: `MogDopsVoiceChanger-<версия>-macos-x86_64.dmg`
+- Установка: открыть `.dmg` и перетащить `MogDop's Voice Changer.app` в `Applications`.
+- При первом запуске (если macOS скажет, что приложение от неизвестного разработчика) выполните в Терминале:
+  ```bash
+  xattr -cr "/Applications/MogDop's Voice Changer.app"
+  ```
+- Для сборки из исходников: Xcode Command Line Tools и `ffmpeg` (`brew install ffmpeg`).
 
 ## Лицензия
 MIT — см. [LICENSE](LICENSE).
