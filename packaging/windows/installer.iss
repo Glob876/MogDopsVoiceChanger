@@ -1,5 +1,5 @@
 #define MyAppName "MogDop's Voice Changer"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "Glob876"
 #define MyAppExeName "mogdops-voice-changer.exe"
 
